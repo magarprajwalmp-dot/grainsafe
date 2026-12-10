@@ -1,0 +1,37 @@
+# --- Python ---
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+
+# --- GRAINSAFE local state ---
+backend/data/grainsafe.db
+backend/data/grainsafe.db-shm
+backend/data/grainsafe.db-wal
+**/data/*.db
+**/data/*.db-shm
+**/data/*.db-wal
+backend/data/exports/*
+!backend/data/exports/.gitkeep
+backend/data/demo_training_data.csv
+backend/data/demo_training_data.meta.json
+backend/models/*.joblib
+backend/models/*.json
+
+# --- PlatformIO build output ---
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# --- Firmware secrets: never commit real Wi-Fi credentials ---
+firmware/include/secrets.h
+
+# --- Editor / OS ---
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

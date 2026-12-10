@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en" data-poll-interval-ms="5000">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1d4536">
+  <title>GRAINSAFE — Multi-Zone Grain Storage Monitoring</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-text">
+        <h1>GRAINSAFE</h1>
+        <p>Storage environment monitoring</p>
+      </div>
+    </div>
+
+    <div class="sysmeta">
+      <div class="meta-item">
+        <span class="meta-label">Device</span>
+        <span class="meta-value" id="device-id">GRAINSAFE_01</span>
+      </div> 
+      <div class="meta-item">
+        <span class="meta-label">Connection</span>
+        <span class="chip chip-unknown" id="conn-chip">CHECKING</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Last update</span>
+        <span class="meta-value mono" id="last-update">—</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="banner banner-sim hidden" id="sim-banner" role="status">
+    <strong>SIMULATED DATA</strong>
+    <span>These readings come from the demonstration simulator, not from hardware. They are stored separately from live records.</span>
+  </div>
+  <div class="banner banner-offline hidden" id="offline-banner" role="alert">
+    <strong>DEVICE OFFLINE</strong>
+    <span id="offline-detail">No recent upload. Local fan safety continues on the device.</span>
+  </div>
+
+  <nav class="tabs" aria-label="Dashboard sections">
+    <button class="tab is-active" data-view="overview" aria-current="page">Overview</button>
+    <button class="tab" data-view="thermal">Thermal Map</button>
+    <button class="tab" data-view="sensors">Sensor Health</button>
+    <button class="tab" data-view="fan">Fan Control</button>
+    <button class="tab" data-view="history">History</button>
+    <button class="tab" data-view="system">System</button>
+  </nav>
+
+  <main id="main">
+
+    <!-- ================= OVERVIEW ================= -->
+    <section class="view is-active" id="view-overview" data-view="overview">
+      <div class="status-band" id="status-band" data-severity="info">
+        <div class="status-main">
+          <span class="status-kicker">Storage status</span>
+          <h2 id="status-headline">Waiting for data</h2>
+          <p id="status-detail">Start the ESP32 or the demonstration simulator.</p>
+        </div>
+        <div class="status-side">
+          <span class="status-badge" id="status-badge">NO DATA</span>
+          <p class="status-action" id="status-action">—</p>
+        </div>
+      </div>
+
+      <div class="metric-grid" aria-label="Live measurements">
+        <div class="metric" id="metric-upper">
+          <span class="metric-label">Upper layer</span>
+          <div class="metric-value"><span id="temp-upper">—</span><span class="unit">°C</span></div>
+          <span class="metric-sub" id="temp-upper-sub">DS18B20 · no data</span>
+        </div>
+        <div class="metric" id="metric-middle">
+          <span class="metric-label">Middle layer</span>
+          <div class="metric-value"><span id="temp-middle">—</span><span class="unit">°C</span></div>
+          <span class="metric-sub" id="temp-middle-sub">DS18B20 · no data</span>
+        </div>
+        <div class="metric" id="metric-lower">
+          <span class="metric-label">Lower layer</span>
+          <div class="metric-value"><span id="temp-lower">—</span><span class="unit">°C</span></div>
+          <span class="metric-sub" id="temp-lower-sub">DS18B20 · no data</span>
+        </div>
+        <div class="metric" id="metric-spread">
+          <span class="metric-label">Layer spread</span>
+          <div class="metric-value"><span id="temp-spread">—</span><span class="unit">°C</span></div>
+          <span class="metric-sub" id="temp-spread-sub">max − min of measured probes or displayed estimates</span>
+        </div>
+        <div class="metric" id="metric-rh-internal">
+          <span class="metric-label">Internal humidity</span>
+          <div class="metric-value"><span id="rh-internal">—</span><span class="unit">%RH</span></div>
+          <span class="metric-sub" id="rh-internal-sub">BME680</span>
+        </div>
+        <div class="metric" id="metric-rh-external">
+          <span class="metric-label">External humidity</span>
+          <div class="metric-value"><span id="rh-external">—</span><span class="unit">%RH</span></div>
+          <span class="metric-sub" id="rh-external-sub">DHT11 · outside air</span>
+        </div>
+        <div class="metric" id="metric-gas">
+          <span class="metric-label">Gas resistance</span>
+          <div class="metric-value"><span id="gas-value">—</span><span class="unit" id="gas-unit">kΩ</span></div>
+          <span class="metric-sub">Experimental VOC-related signal — not mould detection</span>
+        </div>
+        <div class="metric" id="metric-fan">
+          <span class="metric-label">Fan command</span>
+          <div class="metric-value"><span id="fan-state">OFF</span></div>
+          <span class="metric-sub" id="fan-state-sub">Automatic · no decision yet</span>
+        </div>
+        <div class="metric" id="metric-health">
+          <span class="metric-label">Sensor health</span>
+          <div class="metric-value"><span id="health-summary">—</span></div>
+          <span class="metric-sub" id="health-summary-sub">No sensors reported yet</span>
+        </div>
+      </div>
+
+      <div class="layout-2">
+        <article class="panel">
+          <header class="panel-head">
+            <div>
+              <h3>Live temperature by depth</h3>
+              <p class="panel-note">Each row tracks one probe. Newest sample is at the right; only the three probe positions are measured.</p>
+            </div>
+            <span class="panel-tag" id="thermal-range-tag">—</span>
+          </header>
+          <div class="heatmap" id="overview-heatmap"></div>
+          <div class="legend" id="overview-legend"></div>
+          <div class="profile-wrap" id="overview-profile"></div>
+        </article>
+
+        <article class="panel">
+          <header class="panel-head">
+            <div>
+              <h3>Sensor reliability</h3>
+              <p class="panel-note">Health is assessed per sensor, not as one global score.</p>
+            </div>
+            <button class="link-button" data-goto="sensors">Full panel →</button>
+          </header>
+          <div class="health-counts" id="health-counts"></div>
+          <table class="data-table compact">
+            <thead>
+              <tr><th scope="col">Sensor</th><th scope="col">Latest</th><th scope="col">Health</th></tr>
+            </thead>
+            <tbody id="overview-health-table">
+              <tr><td colspan="3" class="empty">Waiting for sensor data…</td></tr>
+            </tbody>
+          </table>
+          <p class="panel-foot" id="overview-health-note">A disagreement means independent verification is required.</p>
+        </article>
+      </div>
+
+      <div class="layout-2">
+        <article class="panel">
+          <header class="panel-head">
+            <div><h3>Temperature trend</h3><p class="panel-note">Last 6 hours of stored readings.</p></div>
+          </header>
+          <div class="chart" id="chart-overview-temp" aria-label="Temperature trend chart"></div>
+        </article>
+        <article class="panel">
+          <header class="panel-head">
+            <div><h3>Ventilation</h3><p class="panel-note">Decided locally by the ESP32.</p></div>
+            <button class="link-button" data-goto="fan">Fan control →</button>
+          </header>
+          <div id="overview-fan"></div>
+        </article>
+      </div>
+
+      <article class="panel">
+        <header class="panel-head">
+          <div><h3>AI anomaly analysis</h3><p class="panel-note">A separate signal from the rule-based risk: unsupervised comparison against a learned environmental baseline.</p></div>
+        </header>
+        <div id="overview-ai"><p class="empty">Collecting baseline data.</p></div>
+      </article>
+
+      <article class="panel">
+        <header class="panel-head">
+          <div><h3>Activity timeline</h3><p class="panel-note">Sensor faults and recoveries, risk warnings, fan commands, anomaly flags and upload gaps in one chronological list.</p></div>
+        </header>
+        <ul class="activity-list" id="overview-activity">
+          <li class="empty">No activity recorded yet.</li>
+        </ul>
+      </article>
+
+      <article class="panel">
+        <header class="panel-head">
+          <div><h3>Alerts and risk history</h3><p class="panel-note">Environmental indications with the action requested, newest first.</p></div>
+        </header>
+        <div class="alert-list" id="overview-alerts">
+          <p class="empty">No alerts recorded.</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================= THERMAL ================= -->
+    <section class="view" id="view-thermal" data-view="thermal">
+      <article class="panel thermal-panel">
+        <header class="panel-head">
+          <div>
+            <h2 class="thermal-heading" id="thermal-title">GRAINSAFE — LIVE THERMAL MAP</h2>
+            <p class="panel-note thermal-subtitle" id="thermal-description">Three-Point Grain Temperature Profile</p>
+          </div>
+        </header>
+        <div class="thermal-toolbar">
+          <div class="thermal-mode-switch" role="group" aria-label="Thermal map view">
+            <button type="button" class="thermal-mode-btn is-active" data-thermal-mode="temperature" aria-pressed="true">Temperature map</button>
+            <button type="button" class="thermal-mode-btn" data-thermal-mode="deviation" aria-pressed="false">LAYER ANOMALY MAP</button>
+          </div>
+          <div class="thermal-range-group" role="group" aria-label="Heatmap history range">
+            <button type="button" class="thermal-range-btn" data-thermal-range="1" aria-pressed="false">Last 1 hour</button>
+            <button type="button" class="thermal-range-btn is-active" data-thermal-range="6" aria-pressed="true">Last 6 hours</button>
+            <button type="button" class="thermal-range-btn" data-thermal-range="24" aria-pressed="false">Last 24 hours</button>
+          </div>
+        </div>
+        <div class="thermal-live-meta">
+          <span class="thermal-state" id="thermal-connection-state" data-state="offline">CONNECTING</span>
+          <span id="thermal-source-label">Live ESP32 dataset</span>
+          <span id="thermal-reading-count">0 samples · 0 probe cells</span>
+          <span>Newest sample: <time id="thermal-latest-reading">—</time></span>
+          <span>Last successful update: <time id="thermal-last-success">—</time></span>
+        </div>
+        <div class="thermal-visual-layout">
+          <div class="thermal-chart-wrap" id="thermal-chart" aria-describedby="thermal-chart-message"></div>
+          <aside class="thermal-profile-panel" aria-label="Latest vertical temperature profile">
+            <h3>Latest vertical profile</h3>
+            <p class="panel-note">Live probe values, health and adjacent-layer differences.</p>
+            <div id="thermal-profile" class="profile"></div>
+            <p class="thermal-profile-note">Only the three sensor positions are measured. Band shading is a guide keyed to each probe.</p>
+          </aside>
+        </div>
+        <p class="thermal-chart-message" id="thermal-chart-message" role="status" hidden></p>
+        <div class="thermal-legend" id="thermal-color-legend" aria-label="Heatmap color legend"></div>
+        <p class="panel-foot thermal-integrity-note">
+          Each cell is one recorded DS18B20 measurement. Horizontal position uses its actual timestamp; blank spaces are time with no recorded sample. Colors are a configurable display scale, not grain-spoilage limits. Hover over a cell for its timestamp, sensor ID, status and value.
+        </p>
+      </article>
+
+      <article class="panel">
+        <header class="panel-head"><div><h3>Latest layer deviation</h3><p class="panel-note">Current values compared with each layer's established baseline.</p></div></header>
+        <div id="thermal-deviation-panel"></div>
+      </article>
+    </section>
+
+    <!-- ================= SENSORS ================= -->
+    <section class="view" id="view-sensors" data-view="sensors">
+      <article class="panel">
+        <header class="panel-head">
+          <div>
+            <h3>Sensor reliability — every measurement, every reason</h3>
+            <p class="panel-note">HEALTHY · SUSPICIOUS · FAILED. A missing value is never shown as zero.</p>
+          </div>
+          <span class="panel-tag" id="sensor-mode-tag">—</span>
+        </header>
+        <div class="health-counts" id="sensor-counts"></div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Sensor</th>
+                <th scope="col">Latest reading</th>
+                <th scope="col">Expected range</th>
+                <th scope="col">Health</th>
+                <th scope="col">Deviation / disagreement</th>
+                <th scope="col">Last update</th>
+                <th scope="col">Reason</th>
+              </tr>
+            </thead>
+            <tbody id="sensor-table-body">
+              <tr><td colspan="7" class="empty">Waiting for sensor data…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <div class="layout-2">
+        <article class="panel">
+          <header class="panel-head"><div><h3>Internal sensor comparison</h3><p class="panel-note">BME680 vs DHT11 — co-located, same air.</p></div></header>
+          <div id="comparison-panel" class="comparison"><p class="empty">Both sensors must report before a comparison is possible.</p></div>
+        </article>
+        <article class="panel">
+          <header class="panel-head"><div><h3>Recent health events</h3><p class="panel-note">State changes and their stated reason.</p></div></header>
+          <ul class="event-list" id="health-events"><li class="empty">No health events yet.</li></ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================= FAN ================= -->
+    <section class="view" id="view-fan" data-view="fan">
+      <div class="layout-2 layout-fan">
+        <article class="panel panel-fan">
+          <header class="panel-head">
+            <div><h3>Ventilation Control</h3><p class="panel-note">Commands are checked and applied by ESP32 local safety logic · GPIO 25.</p></div>
+            <span class="panel-tag" id="fan-mode-tag">AUTO</span>
+          </header>
+          <div class="fan-control" aria-label="Ventilation mode and manual commands">
+            <div class="fan-mode-controls" role="group" aria-label="Operating mode">
+              <button type="button" class="mode-choice" data-fan-mode="AUTO">AUTO</button>
+              <button type="button" class="mode-choice" data-fan-mode="MANUAL">MANUAL</button>
+              <button type="button" class="mode-choice" data-fan-mode="OFF">OFF</button>
+            </div>
+            <div class="fan-manual-controls" role="group" aria-label="Manual fan commands">
+              <button type="button" class="fan-action fan-on" id="fan-request-on" aria-pressed="false" disabled><span class="fan-action-icon" aria-hidden="true">✣</span> FAN ON</button>
+              <button type="button" class="fan-action fan-off" id="fan-request-off" aria-pressed="false" disabled><span class="fan-action-icon" aria-hidden="true">⏻</span> FAN OFF</button>
+            </div>
+            <p class="fan-control-feedback" id="fan-control-feedback" role="status">Controls waiting for device status.</p>
+          </div>
+          <div class="fan-state-block" id="fan-state-block">
+            <span class="fan-lamp" id="fan-lamp" aria-hidden="true"></span>
+            <div>
+              <div class="fan-state-text" id="fan-big-state">OFF</div>
+              <p class="fan-reason" id="fan-big-reason">No decision recorded yet.</p>
+            </div>
+          </div>
+          <div class="metric-grid metric-grid-4">
+            <div class="metric metric-sm"><span class="metric-label">Current runtime</span><div class="metric-value"><span id="fan-runtime">0 s</span></div></div>
+            <div class="metric metric-sm"><span class="metric-label">Total commanded runtime</span><div class="metric-value"><span id="fan-total">0 s</span></div></div>
+            <div class="metric metric-sm"><span class="metric-label">Cycles</span><div class="metric-value"><span id="fan-cycles">0</span></div></div>
+            <div class="metric metric-sm"><span class="metric-label">Last shutdown reason</span><div class="metric-value metric-value-sm"><span id="fan-last-off">—</span></div></div>
+          </div>
+          <p class="panel-foot">
+            Commanded state only. This prototype has no tachometer or airflow sensor, so physical rotation is not verified.
+          </p>
+        </article>
+
+        <article class="panel">
+          <header class="panel-head"><div><h3>Ventilation conditions</h3><p class="panel-note">Every gate must pass before the fan may start.</p></div></header>
+          <table class="data-table compact" id="fan-conditions-table">
+            <tbody>
+              <tr><td>Internal air</td><td class="mono" id="cond-internal">—</td><td id="cond-internal-tag"></td></tr>
+              <tr><td>External air</td><td class="mono" id="cond-external">—</td><td id="cond-external-tag"></td></tr>
+              <tr><td>Ventilation suitability</td><td class="mono" id="cond-suitable">—</td><td></td></tr>
+              <tr><td>Absolute humidity (int → ext)</td><td class="mono" id="cond-ah">—</td><td id="cond-ah-tag"></td></tr>
+              <tr><td>External dew point vs coldest grain</td><td class="mono" id="cond-dew">—</td><td id="cond-dew-tag"></td></tr>
+              <tr><td>Ventilation needed</td><td class="mono" id="cond-need">—</td><td id="cond-need-tag"></td></tr>
+              <tr><td>Blocked reason</td><td class="mono" id="cond-block">—</td><td></td></tr>
+            </tbody>
+          </table>
+          <p class="panel-foot" id="fan-advisory">—</p>
+        </article>
+      </div>
+
+      <article class="panel">
+        <header class="panel-head">
+          <div><h3>Fan activity timeline</h3><p class="panel-note">Click a segment to inspect the recorded reason. Green = commanded running, grey = stopped, amber = blocked by conditions, red = sensor lockout.</p></div>
+        </header>
+        <div class="fan-timeline" id="fan-timeline"></div>
+        <div class="timeline-detail" id="fan-timeline-detail">Select a segment to see its timestamp and reason.</div>
+      </article>
+
+      <article class="panel">
+        <header class="panel-head"><div><h3>Command activity</h3><p class="panel-note">Requested and ESP32 acknowledged states. Actual hardware state is unavailable without a feedback sensor.</p></div></header>
+        <ol class="fan-command-timeline" id="fan-command-timeline"><li class="empty">No control commands recorded.</li></ol>
+      </article>
+
+      <article class="panel">
+        <header class="panel-head"><div><h3>Recorded transitions</h3><p class="panel-note">Every ON/OFF command with its reason.</p></div></header>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead><tr><th scope="col">Timestamp</th><th scope="col">Command</th><th scope="col">Duration</th><th scope="col">Reason</th></tr></thead>
+            <tbody id="fan-events-table"><tr><td colspan="4" class="empty">No transitions recorded yet.</td></tr></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================= HISTORY ================= -->
+    <section class="view" id="view-history" data-view="history">
+      <article class="panel">
+        <header class="panel-head">
+          <div><h3>Historical readings</h3><p class="panel-note">Stored in SQLite on this machine. Gaps stay gaps — no line is drawn through missing data.</p></div>
+          <div class="panel-controls">
+            <div class="range-group" role="group" aria-label="Time range">
+              <button class="range-btn" data-hours="1">1 h</button>
+              <button class="range-btn is-active" data-hours="6">6 h</button>
+              <button class="range-btn" data-hours="24">24 h</button>
+              <button class="range-btn" data-hours="all">All</button>
+            </div>
+            <a class="button" id="export-link" href="/api/export/csv" download>Export CSV</a>
+          </div>
+        </header>
+        <p class="chart-meta" id="history-meta">—</p>
+        <div class="chart chart-tall" id="chart-temperature"></div>
+      </article>
+
+      <article class="panel">
+        <header class="panel-head"><div><h3>Humidity</h3><p class="panel-note">Internal BME680, internal DHT11 and external DHT11 relative humidity.</p></div></header>
+        <div class="chart" id="chart-humidity"></div>
+      </article>
+
+      <article class="panel">
+        <header class="panel-head"><div><h3>Gas resistance</h3><p class="panel-note">Experimental BME680 VOC-related signal. A change here is not mould detection and not CO₂.</p></div></header>
+        <div class="chart" id="chart-gas"></div>
+      </article>
+    </section>
+
+    <!-- ================= SYSTEM ================= -->
+    <section class="view" id="view-system" data-view="system">
+      <div class="layout-2">
+        <article class="panel">
+          <header class="panel-head"><div><h3>System status</h3><p class="panel-note">ESP32 link, backend and data collection.</p></div></header>
+          <dl class="kv" id="system-device">
+            <dt>Device</dt><dd>—</dd>
+          </dl>
+        </article>
+
+        <article class="panel">
+          <header class="panel-head"><div><h3>Anomaly model</h3><p class="panel-note">Isolation Forest over environmental features.</p></div></header>
+          <div id="system-ai">
+            <p class="empty">Loading…</p>
+          </div>
+        </article>
+      </div>
+
+      <article class="panel">
+        <header class="panel-head"><div><h3>Provisional thresholds</h3><p class="panel-note">{{ demo_notice }}</p></div></header>
+        <div class="threshold-grid" id="system-thresholds"></div>
+      </article>
+
+      <article class="panel">
+        <header class="panel-head"><div><h3>Demonstration mode</h3><p class="panel-note">Simulated rows are stored separately and never mixed with live data.</p></div></header>
+        <div class="simulation-block">
+          <div>
+            <h4>Run a scenario</h4>
+            <p>Start the simulator on this machine to drive the dashboard without hardware:</p>
+            <pre><code>.venv/bin/python scripts/simulator.py --scenario lower-temperature-rise --interval 3</code></pre>
+            <p class="muted">Scenarios: normal, upper-rise, middle-rise, lower-rise, humidity-rise, sensor-disconnect, sensor-disagreement, external-unsuitable, external-suitable, fan-cycle.</p>
+          </div>
+          <div>
+            <h4>Clear simulated history</h4>
+            <p>Removes every simulated reading, health event, alert and fan event. Live records are untouched.</p>
+            <button class="button button-danger" id="clear-sim">Delete simulated data</button>
+            <p class="muted" id="clear-sim-result"></p>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel">
+        <header class="panel-head"><div><h3>Known limitations</h3><p class="panel-note">Read before interpreting any status.</p></div></header>
+        <ul class="limitation-list">
+          <li>Three probes describe three points in the grain mass, not a continuous temperature map.</li>
+          <li>Relative humidity of the air is not grain moisture content.</li>
+          <li>BME680 gas resistance is a broad VOC-related signal — not mould, mycotoxin or CO₂ detection.</li>
+          <li>Thresholds are provisional demonstration values, not validated storage limits for rice.</li>
+          <li>The anomaly score is not a probability of spoilage; the model has no labelled grain-quality data.</li>
+          <li>Fan state is commanded, not measured: there is no tachometer feedback.</li>
+          <li>DHT11 accuracy is limited (±2 °C, ±5 %RH), so external-air decisions use conservative margins.</li>
+        </ul>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>GRAINSAFE — environmental monitoring, sensor-reliability assessment and storage-risk indication. It does not detect spoilage.</p>
+    <p class="muted" id="footer-status">Backend: checking…</p>
+  </footer>
+
+  <div class="tooltip" id="chart-tooltip" role="status" aria-live="polite"></div>
+
+  <script src="/static/vendor/chart.umd.min.js"></script>
+  <script src="/static/vendor/chartjs-chart-matrix.min.js"></script>
+  <script src="/static/js/charts.js"></script>
+  <script src="/static/js/heatmap.js"></script>
+  <script src="/static/js/sensors.js"></script>
+  <script src="/static/js/fan.js"></script>
+  <script src="/static/js/thermal_matrix.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

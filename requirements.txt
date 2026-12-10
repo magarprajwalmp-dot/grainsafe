@@ -1,0 +1,10 @@
+# GRAINSAFE backend — Python 3.9+
+# Install inside a virtual environment; never with sudo.
+Flask>=3.0,<4.0
+pandas>=2.0,<3.0
+numpy>=1.24
+scikit-learn>=1.3,<2.0
+joblib>=1.3
+
+# Test runner (the suite also runs with the standard library: python -m unittest)
+pytest>=7.4
